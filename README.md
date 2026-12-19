@@ -7,6 +7,7 @@
 Explore entity-relationship diagrams, visualize PostgreSQL query execution plans, and catch performance bottlenecks with one-click index recommendations — **100% client-side, zero backend required**.
 
 [![CI](https://github.com/darkroot1447/sqlscope/actions/workflows/ci.yml/badge.svg)](https://github.com/darkroot1447/sqlscope/actions/workflows/ci.yml)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-GitHub_Pages-0EA5E9?logo=githubpages&logoColor=white)](https://darkroot1447.github.io/sqlscope/)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=white)
