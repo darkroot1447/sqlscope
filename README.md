@@ -13,7 +13,7 @@ Explore entity-relationship diagrams, visualize PostgreSQL query execution plans
 ![Vitest](https://img.shields.io/badge/Tests-Vitest-6E9F18?logo=vitest&logoColor=white)
 ![Privacy](https://img.shields.io/badge/Data-100%25_Client--Side-10B981)
 
-[Features](#-features) • [How It Works](#-how-it-works) • [Bottleneck Rules](#-detected-bottleneck-rules) • [Quick Start](#-quick-start) • [Roadmap](#-roadmap)
+[Features](#-features) • [How It Works](#-how-it-works) • [Bottleneck Rules](#-detected-bottleneck-rules) • [Quick Start](#-quick-start) • [Roadmap](#-roadmap) • [Türkçe](#-türkçe-dokümantasyon)
 
 </div>
 
@@ -202,3 +202,167 @@ Contributions, bug reports, and feature ideas are welcome!
 ## License
 
 This project is open source and available for personal and educational use. Feel free to fork and build on top of it!
+
+---
+---
+
+<div align="center">
+
+## 🇹🇷 Türkçe Dokümantasyon
+
+**Görsel SQL Şema Gezgini & `EXPLAIN ANALYZE` Darboğaz Analizörü**
+
+Varlık-ilişki (ER) diyagramlarını keşfedin, PostgreSQL sorgu yürütme planlarını görselleştirin ve tek tıkla kopyalanabilir indeks önerileriyle performans darboğazlarını yakalayın — **%100 tarayıcı içinde çalışır, sunucu kurulumu gerektirmez**.
+
+[Özellikler](#özellikler) • [Nasıl Çalışır?](#nasıl-çalışır) • [Darboğaz Kuralları](#tespit-edilen-darboğaz-kuralları) • [Hızlı Başlangıç](#hızlı-başlangıç) • [Yol Haritası](#yol-haritası)
+
+</div>
+
+---
+
+### Neden SQLScope?
+
+Yavaş SQL sorgularını incelemek genellikle ham DDL dosyaları, bir ER diyagramı aracı ve karmaşık `EXPLAIN ANALYZE` çıktıları arasında gidip gelmeyi gerektirir. **SQLScope**, şema yapısını ve çalışma zamanı sorgu analizini tek bir çalışma alanında birleştirir:
+
+- **Veritabanı bağlantısı gerekmez:** DDL ve `EXPLAIN ANALYZE` çıktınızı doğrudan tarayıcıya yapıştırın — verileriniz bilgisayarınızdan dışarı çıkmaz.
+- **Şema + sorgu çapraz bağlantısı:** Yavaş operatörlerde yer alan tablolar ER diyagramı üzerinde otomatik olarak uyarı rozetiyle işaretlenir.
+- **Sadece grafik değil, uygulanabilir çözüm:** Filtre koşullarındaki sütunları otomatik çıkarıp kopyalanabilir `CREATE INDEX CONCURRENTLY` ve `ANALYZE` sorguları üretir.
+
+---
+
+### Özellikler
+
+- **Etkileşimli ER Diyagramı Tuvali**
+  - `CREATE TABLE`, `PRIMARY KEY`, `FOREIGN KEY`, `UNIQUE`, `ALTER TABLE ... ADD FOREIGN KEY` ve `CREATE INDEX` ifadelerini ayrıştırır.
+  - Yabancı anahtar bağımlılıklarına göre katmanlı (topolojik) otomatik yerleşim yapar.
+  - Sürüklenebilir tablo kartları, yakınlaştırma/uzaklaştırma (zoom/pan), yerleşim sıfırlama ve `1:1` / `N:1` ilişki okları sunar.
+  - Bir tablonun üzerine gelindiğinde veya seçildiğinde ilişkili bağlantıları vurgular.
+- **Çift Formatlı `EXPLAIN ANALYZE` Ayrıştırıcı**
+  - **PostgreSQL JSON formatı:** `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)`
+  - **`psql` metin (Text) formatı:** standart girintili `EXPLAIN ANALYZE` çıktısı.
+  - Her operatör için **özel (exclusive)** süre, **toplam (inclusive)** süre ve **yüzde payı** hesaplar.
+- **Otomatik Darboğaz Tespiti**
+  - Sequential Scan, diske taşan sıralamalar (Disk Sort Spill), eski istatistikler, yüksek filtre eleme oranı ve Nested Loop çarpan etkisini otomatik yakalar.
+  - Kopyalanmaya hazır SQL düzeltme önerileri üretir.
+- **Üç Hazır Senaryo**
+  - Gerçekçi yavaş plan, düz metin planı ve optimize edilmiş indeks planı arasında tek tıkla geçiş yapılabilir.
+- **Esnek Çalışma Alanı Görünümleri**
+  - **Split (Bölünmüş)**, **ER Diagram** ve **EXPLAIN Plan** görünümleri arasında geçiş yapabilirsiniz.
+  - Önceliklendirilmiş **Inspector Panel** ile maliyet, gerçek/tahmini satır sayısı, döngü (loop), filtre, birleştirme koşulu ve buffer istatistiklerini anında görebilirsiniz.
+
+---
+
+### Tespit Edilen Darboğaz Kuralları
+
+| Kural Kodu | Önem | Tetikleyici Koşul | Otomatik Öneri |
+| :--- | :--- | :--- | :--- |
+| `SEQ_SCAN_BOTTLENECK` | `critical` / `warning` | `Seq Scan` üzerinde >= 500 filtrelenmiş satır, >= 2.000 gerçek satır veya >= 8 ms exclusive süre | `Filter` ifadesindeki sütunları çıkararak `CREATE INDEX CONCURRENTLY` üretir |
+| `DISK_SORT_SPILL` | `critical` | `Sort Space Type = Disk` veya external merge sort | `work_mem` değerini artırmayı veya `Sort Key` ile uyumlu indeks eklemeyi önerir |
+| `ROW_ESTIMATE_MISMATCH` | `critical` / `warning` | Planlayıcı satır tahmini >= 10 kat sapmalı (>= 100 kat kritik) | `ANALYZE <table>;` önerir ve ilişkili sütunlar için extended statistics notu düşer |
+| `HIGH_FILTER_DISCARD` | `critical` / `warning` | İncelenen satırların >= %75'i filtre tarafından eleniyor (>= 500 satır) | Filtreyi kapsayan bileşik (composite) veya kısmi (partial) indeks önerir |
+| `NESTED_LOOP_AMPLIFICATION` | `critical` / `warning` | İç `Nested Loop` düğümü >= 500 kez çalışıp >= 5 ms tüketiyor | Birleştirme (join) sütununu indekslemeyi veya join stratejisini gözden geçirmeyi önerir |
+| `HOTSPOT_NODE` | `info` | Toplam sorgu süresinin >= %40'ını tek başına tüketen operatör | Optimizasyona ilk başlanması gereken en yüksek etkili operatörü işaretler |
+
+---
+
+### Hazır Senaryolar
+
+| Senaryo | Format | Gösterdiği Durum |
+| :--- | :--- | :--- |
+| **E-Commerce Order Analytics** | `JSON` | Çok tablolu şema (`users`, `orders`, `order_items`, `products`, `payments`), `orders` üzerinde `Seq Scan`, disk sort spill (`6144 kB`) ve yüksek satır tahmin sapması |
+| **Multi-Tenant SaaS Events** | `TEXT` | Standart `psql` çıktısında `Nested Loop` çarpan etkisi (800x döngü) ve yüksek filtre eleme oranı |
+| **Optimized Index Scan** | `JSON` | Karşılaştırma için 0 darboğazlı, bileşik indeks kullanan hızlı plan (`0.24 ms`) |
+
+---
+
+### Nasıl Çalışır?
+
+```mermaid
+flowchart LR
+  DDL["SQL DDL Girdisi"] --> DDLParser["ddlParser.ts"]
+  DDLParser --> Layout["erLayout.ts (Topolojik Katmanlar)"]
+  Layout --> ERCanvas["ERCanvas.tsx (SVG + Sürüklenebilir Kartlar)"]
+
+  Explain["EXPLAIN ANALYZE (JSON / Text)"] --> ExplainParser["explainParser.ts"]
+  ExplainParser --> Timings["Exclusive / Inclusive Süre Motoru"]
+  Timings --> Analyzer["Darboğaz Dedektörü"]
+  Analyzer --> ExplainTree["ExplainTree.tsx"]
+  Analyzer --> Inspector["InspectorPanel.tsx"]
+  Analyzer --> ERCanvas
+```
+
+#### PostgreSQL'den Plan Çıktısı Alma
+
+Aşağıdaki komutlardan birini veritabanınızda çalıştırıp sonucu **EXPLAIN ANALYZE** sekmesine yapıştırın:
+
+```sql
+-- Önerilen (en detaylı buffer ve sort bilgisi için)
+EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)
+SELECT o.id, o.total_cents, u.email
+FROM orders o
+JOIN users u ON u.id = o.user_id
+WHERE o.status = 'paid'
+ORDER BY o.created_at DESC
+LIMIT 50;
+```
+
+```sql
+-- Ayrıca desteklenir (düz psql metin çıktısı)
+EXPLAIN ANALYZE
+SELECT * FROM events WHERE workspace_id = '...';
+```
+
+---
+
+### Hızlı Başlangıç
+
+#### Gereksinimler
+- Node.js `>= 20`
+- npm `>= 10`
+
+#### Yerel Kurulum
+
+```bash
+git clone https://github.com/darkroot1447/sqlscope.git
+cd sqlscope
+npm install
+npm run dev
+```
+
+Tarayıcınızda `http://localhost:5173` adresini açın.
+
+#### Komutlar
+
+| Komut | Açıklama |
+| :--- | :--- |
+| `npm run dev` | Vite geliştirme sunucusunu HMR ile başlatır |
+| `npm run lint` | TypeScript tip kontrolünü çalıştırır (`tsc --noEmit`) |
+| `npm test` | Vitest birim testlerini çalıştırır |
+| `npm run build` | Tip kontrolü yapıp üretim paketini `dist/` içine derler |
+| `npm run preview` | Üretim derlemesini yerelde önizler |
+
+---
+
+### Yol Haritası
+
+- [ ] ER diyagramını SVG / PNG olarak dışa aktarma
+- [ ] Paylaşılabilir URL durumu (sıkıştırılmış DDL + EXPLAIN hash bağlantısı)
+- [ ] MySQL `EXPLAIN FORMAT=JSON` ve SQLite `EXPLAIN QUERY PLAN` desteği
+- [ ] İki `EXPLAIN ANALYZE` planını yan yana karşılaştırma (indeks öncesi / sonrası)
+- [ ] Canlı SQL editörü sözdizimi renklendirmesi
+- [ ] Tek tıkla GitHub Pages / Vercel yayınlama iş akışı
+
+---
+
+### Katkıda Bulunma
+
+Katkılar, hata bildirimleri ve özellik önerileri her zaman açıktır!
+
+1. Repoyu forklayın
+2. Yeni bir branch açın (`git checkout -b feat/yeni-ozellik`)
+3. Doğrulama komutlarını çalıştırın (`npm run lint && npm test && npm run build`)
+4. Pull Request açın
+
+### Lisans
+
+Bu proje kişisel ve eğitim amaçlı kullanım için açık kaynak olarak sunulmaktadır. Forklayıp üzerine geliştirebilirsiniz.
